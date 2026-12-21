@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # Required by the reusable Python job.
-    uses: NeuralTrust/workflows/.github/workflows/tests.yml@ab9c0eda7ab13a6a7df5d04ecc048651c46c18cf
+    uses: NeuralTrust/workflows-oss/.github/workflows/tests.yml@v1.0.0
     with:
       language: python
       language_version: "3.12"
@@ -67,7 +67,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # Shared Trivy findings comment, as in the other integrations.
-    uses: NeuralTrust/workflows/.github/workflows/sast.yml@ab9c0eda7ab13a6a7df5d04ecc048651c46c18cf
+    uses: NeuralTrust/workflows-oss/.github/workflows/sast.yml@v1.0.0
     with:
       bandit_enabled: true
       bandit_path: src

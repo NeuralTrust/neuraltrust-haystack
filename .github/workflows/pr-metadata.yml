@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   metadata:
-    uses: NeuralTrust/workflows/.github/workflows/pr-metadata.yml@ab9c0eda7ab13a6a7df5d04ecc048651c46c18cf
+    uses: NeuralTrust/workflows-oss/.github/workflows/pr-metadata.yml@v1.0.0

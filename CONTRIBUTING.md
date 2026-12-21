@@ -102,11 +102,11 @@ Include release notes for user-visible changes and significant development or re
 
 ## CI and release automation
 
-CI uses pinned `NeuralTrust/workflows` jobs for linting, the Python/Haystack test matrix, Bandit/dependency auditing and PR metadata validation. Package builds additionally check both distribution metadata and the embedded runtime version. The shared security workflow controls the enforcement policy of its scanners.
+CI uses `NeuralTrust/workflows-oss` jobs, pinned to a release tag, for linting, the Python/Haystack test matrix, Bandit/dependency auditing and PR metadata validation. Package builds additionally check both distribution metadata and the embedded runtime version. The shared security workflow controls the enforcement policy of its scanners.
 
-Full CI runs on pull requests and pushes to `main`. The shared Python workflow runs lint once and tests all ten Python/Haystack combinations sequentially in isolated environments, with a results table in the job summary. Every combination is attempted, and any failure fails the check. PR title and description edits run only metadata validation. Development publication performs its own tests on pushes to `develop`.
+Full CI runs on pull requests and pushes to `main`. The shared Python workflow runs lint once and tests all ten Python/Haystack combinations sequentially in isolated environments, with a results table in the job summary. Every combination is attempted, and any failure fails the check. PR title and description edits run only metadata validation.
 
-The repository uses `main` as the default release branch and `develop` for development packages:
+The repository uses `main` as the default release branch and `develop` for integration:
 
 | Trigger | Workflow | Result |
 | --- | --- | --- |
@@ -115,31 +115,26 @@ The repository uses `main` as the default release branch and `develop` for devel
 | Manual Auto Release on `main`, `dry_run=false` | `auto-release.yml` | Uses the shared workflow to create a versioned GitHub Release, including the initial release. |
 | Published GitHub Release | `release.yml` | Checks the tag against the source and built artifacts, runs tests, and automatically publishes the verified artifacts to PyPI using trusted publishing. |
 | Manual Release | `release.yml` | Runs the same tests, builds, and artifact checks without publishing. An optional existing `release_tag` also verifies tag/source agreement. |
-| Push to `develop` | `publish-dev.yml` | Stamps a unique development version in the build checkout, tests and checks it, and saves artifacts. Publishes to the development registry only when `DEV_PUBLISH_ENABLED=true`. |
-| Manual Publish Dev | `publish-dev.yml` | Defaults to building and checking without publishing. `verify_auth=true` also verifies workload identity and registry upload permission; `publish=true` requests private development publication and requires `DEV_PUBLISH_ENABLED=true`. |
 
-Documentation-only changes to README/CONTRIBUTING and workflow-only changes do not trigger publishing. Manual dispatches can validate workflow changes. Release and development checks save the verified wheel and source distribution as GitHub Actions artifacts for 14 days. The development publishing job follows the organization's GCP workload-identity flow; it performs the version stamp locally because the shared publisher does not offer a pre-build version hook.
+Documentation-only changes to README/CONTRIBUTING and workflow-only changes do not trigger publishing. Manual dispatches can validate workflow changes. Release checks save the verified wheel and source distribution as GitHub Actions artifacts for 14 days.
 
-The single version source is `src/haystack_integrations/components/guardrails/neuraltrust/_version.py`. Hatch reads it directly, so there is no duplicate project version to update in `pyproject.toml` or `uv.lock`. The shared release job invokes `python scripts/release_version.py set X.Y.Z`. Development builds use the next patch with a unique run number and attempt, for example `0.1.1.dev42+run.2`. These temporary stamps are not committed back to `develop`.
+The single version source is `src/haystack_integrations/components/guardrails/neuraltrust/_version.py`. Hatch reads it directly, so there is no duplicate project version to update in `pyproject.toml` or `uv.lock`. The shared release job invokes `python scripts/release_version.py set X.Y.Z`.
 
 To publish a manually prepared version, merge its version and changelog changes into `main`, create the matching `vX.Y.Z` tag at that commit, and publish a GitHub Release for the tag. Publishing the release triggers PyPI automatically; creating a tag alone does not. The initial stable release is created explicitly, so merging the initial preparation does not publish a package. Subsequent pushes to `main` can create releases automatically through the shared workflow.
 
 For a new repository, configure:
 
-- Access for the repository to call the pinned `NeuralTrust/workflows` workflows.
 - `OPENAI_API_KEY` and `GH_TOKEN` for auto-release, with optional `SLACK_WEBHOOK_URL`. `GH_TOKEN` must be a PAT permitted to write release commits through the branch rules; the release event created with it triggers the publishing workflow.
 - The `pypi` GitHub environment and a PyPI trusted publisher for owner `NeuralTrust`, repository `neuraltrust-haystack`, workflow `release.yml`, environment `pypi`. No PyPI upload token is used.
-- `DEV_GCP_PROJECT_ID` as a repository/organization variable; `DEV_WIF_PROVIDER` and `DEV_WIF_SERVICE_ACCOUNT` as secrets. The workload-identity provider must trust this repository's `develop` ref, and the service account needs write access to `europe-west1/nt-python` in the configured project.
-- `DEV_PUBLISH_ENABLED=true` enables publication to the private development registry. GitHub Releases publish to PyPI without an additional enable variable.
+- GitHub Releases publish to PyPI without an additional enable variable.
 
 Use these dispatches to verify the hosted workflows before publication:
 
 ```bash
 gh workflow run auto-release.yml --ref main -f dry_run=true
 gh workflow run release.yml --ref main
-gh workflow run publish-dev.yml --ref develop -f publish=false -f verify_auth=true
 ```
 
-Run the development check with `verify_auth=false` while registry identity is unconfigured. That checks the package without claiming registry authentication was verified. The authentication check uses the [Artifact Registry permissions API](https://docs.cloud.google.com/artifact-registry/docs/reference/rest/v1/projects.locations.repositories/testIamPermissions); it checks upload permission without uploading a package. Inspect the shared auto-release logs for classification warnings: its fallback to a patch bump does not prove the OpenAI classifier succeeded.
+Inspect the shared auto-release logs for classification warnings: its fallback to a patch bump does not prove the OpenAI classifier succeeded.
 
 No credentials belong in workflow files. A successful release preflight proves the tested artifact build, not PyPI trusted-publisher registration or an upload. A published GitHub Release triggers PyPI upload; manual Release dispatches only verify artifacts.
