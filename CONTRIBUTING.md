@@ -43,7 +43,7 @@ Hatch users can run the equivalent `hatch run lint`, `hatch run typing`, and `ha
 
 - Keep synchronous and asynchronous signatures, output declarations, and behavior aligned. Async network calls and client/TLS initialization must not block the event loop. Preserve pooled connection reuse, per-request credential resolution and event-loop ownership; use `close()`/`aclose()` or the corresponding context managers for cleanup.
 - Keep authentication, transport, malformed-response, and transformation failures closed. Route mode must not bypass errors.
-- For `block` and `ask` in route mode, omit the text/messages socket. Test that a real downstream component with a required input does not execute.
+- For `block` in route mode, omit the text/messages socket. Test that a real downstream component with a required input does not execute.
 - Preserve caller-owned messages, names, metadata, attributes, and serialized dictionaries. Validate transformed content before forwarding it.
 - Serialize Secret policies and configuration only. Never serialize resolved credentials or runtime HTTP clients.
 - Keep error messages sanitized. Findings can contain content evidence and should not be logged automatically.

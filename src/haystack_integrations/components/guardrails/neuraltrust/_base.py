@@ -101,7 +101,7 @@ class NeuralTrustBase:
     ``max_retries`` is the number of additional attempts (0 through 10), for
     connection failures, timeouts and HTTP 429/502/504 only. ``timeout`` is the
     HTTPX timeout in seconds for each network operation, not an overall deadline.
-    ``on_violation='route'`` omits the content socket on block/ask; all evaluation
+    ``on_violation='route'`` omits the content socket on block; all evaluation
     errors still raise. No implicit approval or failure bypass is available.
 
     HTTP connections are pooled. Use ``with guard`` for synchronous execution or
@@ -239,8 +239,13 @@ class NeuralTrustBase:
             body["collector_key"] = self.collector_key
         return body
 
+    @staticmethod
+    def _is_transformed(verdict: dict[str, Any], transformed: Any) -> bool:
+        # An ask goes on, and still carries what another policy masked in the same content.
+        return verdict["status"] == "transform" or (verdict["status"] == "ask" and transformed is not None)
+
     def _is_blocked(self, verdict: dict[str, Any]) -> bool:
-        if verdict["status"] not in ("block", "ask"):
+        if verdict["status"] != "block":
             return False
         if self.on_violation == "raise":
             raise NeuralTrustBlockedError(verdict)
