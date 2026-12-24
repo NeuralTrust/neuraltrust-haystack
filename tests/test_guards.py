@@ -236,8 +236,8 @@ async def test_chat_serializes_messages_without_local_metadata(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status", ["block", "ask", "BLOCK", "ASK"])
-async def test_block_and_ask_raise_with_safe_metadata(
+@pytest.mark.parametrize("status", ["block", "BLOCK"])
+async def test_block_raises_with_safe_metadata(
     respx_mock: respx.MockRouter, kind: str, asynchronous: bool, status: str
 ) -> None:
     private_evidence = "private raw detector evidence"
@@ -264,30 +264,45 @@ async def test_block_and_ask_raise_with_safe_metadata(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status", ["block", "ask"])
-async def test_routing_block_emits_no_safe_content_socket(
-    respx_mock: respx.MockRouter, kind: str, asynchronous: bool, status: str
+@pytest.mark.parametrize("on_violation", ["raise", "route"])
+async def test_ask_forwards_the_content_and_stays_in_the_verdict(
+    respx_mock: respx.MockRouter, kind: str, asynchronous: bool, on_violation: str
 ) -> None:
-    respx_mock.post(API_URL).respond(200, json={"status": status, "findings": [FINDING]})
+    respx_mock.post(API_URL).respond(200, json={"status": "ASK", "findings": [FINDING]})
+    value = original_input(kind)
+
+    result = await evaluate(make_guard(kind, on_violation=on_violation), value, asynchronous)
+
+    assert result["text" if kind == "text" else "messages"] == value
+    assert result["verdict"]["status"] == "ask"
+    assert result["verdict"]["findings"] == [FINDING]
+
+
+@pytest.mark.asyncio
+async def test_routing_block_emits_no_safe_content_socket(
+    respx_mock: respx.MockRouter, kind: str, asynchronous: bool
+) -> None:
+    respx_mock.post(API_URL).respond(200, json={"status": "block", "findings": [FINDING]})
     value = original_input(kind)
     snapshot = copy.deepcopy(value)
 
     result = await evaluate(make_guard(kind, on_violation="route"), value, asynchronous)
 
     assert set(result) == {"verdict"}
-    assert result["verdict"]["status"] == status
+    assert result["verdict"]["status"] == "block"
     assert result["verdict"]["findings"] == [FINDING]
     assert value == snapshot
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["transform", "ask"])
 @pytest.mark.parametrize(
     "payload", [{"input": "My SSN is [MASKED]"}, {"messages": [{"role": "user", "content": "My SSN is [MASKED]"}]}]
 )
 async def test_single_message_transform_applies_to_text_and_chat(
-    respx_mock: respx.MockRouter, kind: str, asynchronous: bool, payload: dict[str, Any]
+    respx_mock: respx.MockRouter, kind: str, asynchronous: bool, payload: dict[str, Any], status: str
 ) -> None:
-    respx_mock.post(API_URL).respond(200, json={"status": "transform", "transformed_payload": payload})
+    respx_mock.post(API_URL).respond(200, json={"status": status, "transformed_payload": payload})
     original = "My SSN is 123-45-6789"
     value = original if kind == "text" else [ChatMessage.from_user(original, meta={"id": "keep-me"})]
     snapshot = copy.deepcopy(value)
@@ -299,7 +314,7 @@ async def test_single_message_transform_applies_to_text_and_chat(
     else:
         assert result["messages"][0].text == "My SSN is [MASKED]"
         assert result["messages"][0].meta == {"id": "keep-me"}
-    assert result["verdict"]["status"] == "transform"
+    assert result["verdict"]["status"] == status
     assert "123-45-6789" not in str(result)
     assert value == snapshot
 

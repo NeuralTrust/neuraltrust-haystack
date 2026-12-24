@@ -14,7 +14,8 @@ class NeuralTrustGuard(NeuralTrustBase):
     Connect ``text`` to downstream components so only allowed or validated
     transformed content proceeds. The ``verdict`` output contains the status,
     findings when supplied, and correlation IDs. With ``on_violation='route'``,
-    block and ask emit only ``verdict``, without a ``text`` output.
+    block emits only ``verdict``, without a ``text`` output. A pipeline has no one
+    to ask, so ask proceeds and stays in the verdict.
 
     Set ``direction='output'`` when guarding a model response; its policy phase
     and request role then become output and assistant respectively.
@@ -57,6 +58,6 @@ class NeuralTrustGuard(NeuralTrustBase):
     ) -> dict[str, Any]:
         if self._is_blocked(verdict):
             return {"verdict": verdict}
-        if verdict["status"] == "transform":
+        if self._is_transformed(verdict, transformed):
             text = transformed_texts(transformed, messages)[0]
         return {"text": text, "verdict": verdict}

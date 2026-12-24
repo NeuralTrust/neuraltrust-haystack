@@ -43,10 +43,9 @@ class ChatSink:
         return {"result": messages}
 
 
-@pytest.mark.parametrize("status", ["block", "ask"])
 @pytest.mark.parametrize("is_async", [False, True])
-async def test_route_stops_downstream(respx_mock, status, is_async):
-    respx_mock.post(URL).mock(return_value=httpx.Response(200, json={"status": status}))
+async def test_route_stops_downstream(respx_mock, is_async):
+    respx_mock.post(URL).mock(return_value=httpx.Response(200, json={"status": "block"}))
     pipe = AsyncPipeline() if is_async else Pipeline()
     sink = TextSink()
     pipe.add_component("guard", NeuralTrustGuard(api_key=Secret.from_token("test"), on_violation="route"))
@@ -56,7 +55,7 @@ async def test_route_stops_downstream(respx_mock, status, is_async):
     result = await pipe.run_async(data) if is_async else pipe.run(data)
     assert sink.seen == []
     assert "sink" not in result
-    assert result["guard"]["verdict"]["status"] == status
+    assert result["guard"]["verdict"]["status"] == "block"
 
 
 @pytest.mark.parametrize("is_async", [False, True])

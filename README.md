@@ -53,7 +53,7 @@ with NeuralTrustGuard() as guard:
     print(result["verdict"]["status"])
 ```
 
-The default `on_violation="raise"` stops execution with `NeuralTrustBlockedError` for a `block` or `ask` verdict. API and response errors also stop execution.
+The default `on_violation="raise"` stops execution with `NeuralTrustBlockedError` for a `block` verdict. API and response errors also stop execution.
 
 ### Route a pipeline
 
@@ -87,7 +87,7 @@ with NeuralTrustGuard(on_violation="route") as guard:
         print(result["accept"]["accepted"])
 ```
 
-On `block` or `ask`, the guard emits only `verdict`. The required `accept.text` input receives no value, so that component does not run. The guard omits the passing socket entirely: emitting an empty string or empty list would still supply a value to a downstream component. Keep guarded content connected through the guard's output, and use required inputs for the protected downstream step.
+On `block`, the guard emits only `verdict`. The required `accept.text` input receives no value, so that component does not run. The guard omits the passing socket entirely: emitting an empty string or empty list would still supply a value to a downstream component. Keep guarded content connected through the guard's output, and use required inputs for the protected downstream step.
 
 From a source checkout, the [text example](https://github.com/NeuralTrust/neuraltrust-haystack/blob/main/examples/text_pipeline.py) runs this pattern from the command line:
 
@@ -149,7 +149,7 @@ All constructor arguments are keyword-only.
 | `api_key` | `Secret.from_env_var("TRUSTGUARD_API_KEY")` | Haystack Secret containing the evaluation credential. |
 | `api_base` | `https://trustguard.neuraltrust.ai` | Public HTTPS API origin. |
 | `direction` | `"input"` | Policy phase: `"input"` or `"output"`. |
-| `on_violation` | `"raise"` | `"raise"` stops with an exception; `"route"` returns only the verdict for `block`/`ask`. |
+| `on_violation` | `"raise"` | `"raise"` stops with an exception; `"route"` returns only the verdict for `block`. |
 | `timeout` | `5.0` | Positive HTTP timeout in seconds for each network operation, not an overall retry deadline. |
 | `max_retries` | `2` | Additional attempts for eligible transient failures; integer from 0 to 10. |
 | `collector_key` | `None` | Optional collector identifier when using a service token. This is not an API credential. |
@@ -177,7 +177,7 @@ Configure policies in TrustGuard. These components do not accept a per-request p
 | `report` | Forward original content and return findings in `verdict`. |
 | `transform` | Forward validated transformed content. |
 | `block` | Raise or omit the passing output, according to `on_violation`. |
-| `ask` | Stop like `block`, preserving the `ask` status. This package does not grant approval. |
+| `ask` | Forward the content, with the text another policy masked if there is any, and keep `ask` in `verdict`. A pipeline has no one to ask: use `block` in the policy to stop it. |
 
 The verdict contains `status` and, when provided, `findings`, `trace_id`, and `request_id`. Findings can contain sensitive evidence from evaluated content. Select the fields your application needs and apply its normal access and retention controls; avoid dumping the full verdict into logs.
 
@@ -185,7 +185,7 @@ Import the exceptions from the same public component namespace:
 
 | Exception | Meaning |
 | --- | --- |
-| `NeuralTrustBlockedError` | `block` or `ask`; exposes `status` and a verdict limited to status and validated correlation IDs. |
+| `NeuralTrustBlockedError` | `block`; exposes `status` and a verdict limited to status and validated correlation IDs. |
 | `NeuralTrustAuthenticationError` | Missing/invalid credentials or HTTP 401/403. |
 | `NeuralTrustUnavailableError` | Retryable failure exhausted the configured attempts. |
 | `NeuralTrustRequestError` | Rejected request or non-retryable transport failure. |
@@ -194,7 +194,7 @@ Import the exceptions from the same public component namespace:
 
 Exceptions use sanitized messages. A Haystack pipeline may wrap component failures in its own execution exception; inspect the chained cause when handling a specific NeuralTrust error at the pipeline boundary.
 
-Retries cover timeouts, connection failures, and HTTP 429/502/504. TLS failures, authentication failures, other HTTP errors, and invalid verdicts are not converted into passing content. Retry delays are bounded and honor supported `Retry-After` values up to five seconds. There is no fail-open mode; `on_violation="route"` changes only the handling of valid `block` and `ask` verdicts.
+Retries cover timeouts, connection failures, and HTTP 429/502/504. TLS failures, authentication failures, other HTTP errors, and invalid verdicts are not converted into passing content. Retry delays are bounded and honor supported `Retry-After` values up to five seconds. There is no fail-open mode; `on_violation="route"` changes only the handling of valid `block` verdicts.
 
 ## Save and restore pipelines
 
