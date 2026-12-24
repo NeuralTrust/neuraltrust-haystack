@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [v0.1.3] — 2026-12-24
+
 ### Changed
 
 - An `ask` verdict no longer stops the content. A pipeline has no one to ask, so the content goes on, with the text another policy masked if there is any, and `verdict["status"]` stays `ask`. Set the policy to block to stop it.
