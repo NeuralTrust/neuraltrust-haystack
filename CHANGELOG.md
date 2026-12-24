@@ -6,6 +6,12 @@
 
 - An `ask` verdict no longer stops the content. A pipeline has no one to ask, so the content goes on, with the text another policy masked if there is any, and `verdict["status"]` stays `ask`. Set the policy to block to stop it.
 
+## [v0.1.1] — 2026-10-19
+
+### Fixed
+
+- Accept TrustGuard status `skip` and forward the evaluated content unchanged, the same as `allow`, in both violation modes.
+
 ## [v0.1.0] — 2026-09-15
 
 ### Added
