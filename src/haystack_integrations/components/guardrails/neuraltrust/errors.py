@@ -29,10 +29,10 @@ class NeuralTrustInvalidResponseError(NeuralTrustError):
 
 
 class NeuralTrustBlockedError(NeuralTrustError):
-    """Evaluation blocked content or requested approval that this component cannot grant.
+    """Evaluation blocked content.
 
-    ``status`` preserves ``block`` or ``ask``. ``verdict`` contains only that status
-    and validated correlation IDs, never findings, original content or transforms.
+    ``status`` is ``block``. ``verdict`` contains only that status and validated
+    correlation IDs, never findings, original content or transforms.
     """
 
     def __init__(self, verdict: dict[str, Any]) -> None:

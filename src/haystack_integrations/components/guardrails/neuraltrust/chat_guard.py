@@ -47,8 +47,9 @@ class NeuralTrustChatGuard(NeuralTrustBase):
 
     Every message must contain exactly one nonempty text part. Tools, reasoning,
     files, images, audio and multiple content parts are rejected before evaluation.
-    Connect the ``messages`` output to the next component. Block and ask raise by
-    default; ``on_violation='route'`` emits only ``verdict`` for these statuses.
+    Connect the ``messages`` output to the next component. Block raises by default;
+    ``on_violation='route'`` emits only ``verdict`` for it. A pipeline has no one to
+    ask, so ask proceeds and stays in the verdict.
     """
 
     @component.output_types(messages=list[ChatMessage], verdict=dict[str, Any])
@@ -90,7 +91,7 @@ class NeuralTrustChatGuard(NeuralTrustBase):
     ) -> dict[str, Any]:
         if self._is_blocked(verdict):
             return {"verdict": verdict}
-        if verdict["status"] == "transform":
+        if self._is_transformed(verdict, transformed):
             texts = transformed_texts(transformed, payload)
             for index, (message, text) in enumerate(zip(originals, texts, strict=True)):
                 serialized = deepcopy(message.to_dict())
