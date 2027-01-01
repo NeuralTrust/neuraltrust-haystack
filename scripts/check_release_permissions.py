@@ -1,4 +1,8 @@
-"""Read-only check of the release token's push permission and effective branch rules."""
+"""Read-only check that the release GitHub App can push past the effective branch rules.
+
+The workflow mints the App token with contents: write before this runs, and that
+step fails when the App lacks the permission on this repository.
+"""
 
 from __future__ import annotations
 
@@ -48,18 +52,11 @@ def query(path: str, *, paginate: bool = False):
         raise PermissionCheckError("UNVERIFIED: GitHub returned invalid permission metadata") from exc
 
 
-def verify(repository: str, branch: str) -> str:
+def verify(repository: str, branch: str, app: str) -> str:
     """Check actual ref matches through GitHub instead of approximating globs locally."""
-    principal = query("user").get("login")
-    if not isinstance(principal, str) or not re.fullmatch(r"[A-Za-z0-9-]+", principal):
-        raise PermissionCheckError("UNVERIFIED: GH_TOKEN must identify the release PAT's principal")
+    if not re.fullmatch(r"[A-Za-z0-9-]+", app):
+        raise PermissionCheckError("UNVERIFIED: RELEASE_APP must name the release GitHub App")
     base = f"repos/{repository}"
-    push = query(base).get("permissions", {}).get("push")
-    if push is not True:
-        state = "BLOCKED" if push is False else "UNVERIFIED"
-        raise PermissionCheckError(
-            f"{state}: GH_TOKEN principal {principal} lacks confirmed repository push permission"
-        )
     encoded_branch = quote(branch, safe="")
     query(f"{base}/branches/{encoded_branch}")  # The release updates an existing branch.
     # This endpoint returns only active rules matching this branch, including
@@ -90,11 +87,11 @@ def verify(repository: str, branch: str) -> str:
             print(f"Verified release token bypass for ruleset {ruleset_id}: {bypass}.")
     if failures:
         raise PermissionCheckError(
-            f"Release token {principal} cannot be confirmed for a direct push to {branch}: " + "; ".join(failures)
+            f"Release App {app} cannot be confirmed for a direct push to {branch}: " + "; ".join(failures)
         )
     return (
-        f"GH_TOKEN principal {principal}: API-reported push permission and {len(rulesets)} effective ruleset checks "
-        f"passed for {branch}. No write was attempted; token write scopes and a real release push remain untested."
+        f"Release App {app}: {len(rulesets)} effective ruleset checks passed for {branch}. "
+        "No write was attempted; a real release push remains untested."
     )
 
 
@@ -106,7 +103,7 @@ def main() -> None:
     try:
         if not os.environ.get("GH_TOKEN"):
             raise PermissionCheckError("UNVERIFIED: GH_TOKEN is not configured")
-        message = verify(args.repository, args.branch)
+        message = verify(args.repository, args.branch, os.environ.get("RELEASE_APP", ""))
     except (PermissionCheckError, KeyError, TypeError, AttributeError) as exc:
         message = (
             str(exc) if isinstance(exc, PermissionCheckError) else "UNVERIFIED: incomplete GitHub permission metadata"
