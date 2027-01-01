@@ -12,15 +12,11 @@ release = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "
 PermissionCheckError = release["PermissionCheckError"]
 
 
-def fake_api(monkeypatch, *, bypass="never", push=True, types=("pull_request",), enforcement="active"):
+def fake_api(monkeypatch, *, bypass="never", types=("pull_request",), enforcement="active"):
     calls = []
 
     def query(path, *, paginate=False):
         calls.append((path, paginate))
-        if path == "user":
-            return {"login": "release-bot"}
-        if path == "repos/NeuralTrust/neuraltrust-haystack":
-            return {"permissions": {"push": push}}
         if "/branches/" in path and "/rules/" not in path:
             return {"name": "main"}
         if "/rules/branches/" in path:
@@ -37,42 +33,44 @@ def fake_api(monkeypatch, *, bypass="never", push=True, types=("pull_request",),
 def test_pull_request_rule_requires_unconditional_bypass(monkeypatch, bypass):
     fake_api(monkeypatch, bypass=bypass)
     with pytest.raises(PermissionCheckError, match="ruleset 9256258: pull_request"):
-        release["verify"]("NeuralTrust/neuraltrust-haystack", "main")
+        release["verify"]("NeuralTrust/neuraltrust-haystack", "main", "release-app")
 
 
 @pytest.mark.parametrize("bypass", ["always", "exempt"])
-def test_release_pat_with_effective_bypass_passes(monkeypatch, bypass):
+def test_release_app_with_effective_bypass_passes(monkeypatch, bypass):
     calls = fake_api(monkeypatch, bypass=bypass)
-    result = release["verify"]("NeuralTrust/neuraltrust-haystack", "main")
-    assert "release-bot" in result
+    result = release["verify"]("NeuralTrust/neuraltrust-haystack", "main", "release-app")
+    assert "release-app" in result
     assert "No write was attempted" in result
     assert ("repos/NeuralTrust/neuraltrust-haystack/rules/branches/main?per_page=100", True) in calls
     assert ("repos/NeuralTrust/neuraltrust-haystack/rulesets/9256258", False) in calls
 
 
-@pytest.mark.parametrize("push", [False, None])
-def test_repo_admin_inference_cannot_replace_push_permission(monkeypatch, push):
-    calls = fake_api(monkeypatch, bypass="always", push=push)
-    with pytest.raises(PermissionCheckError, match="lacks confirmed repository push permission"):
-        release["verify"]("NeuralTrust/neuraltrust-haystack", "main")
-    assert not any("rulesets" in path for path, _ in calls)
+@pytest.mark.parametrize("app", ["", "release app"])
+def test_missing_or_malformed_app_name_fails_before_api_call(monkeypatch, app):
+    calls = fake_api(monkeypatch, bypass="always")
+    with pytest.raises(PermissionCheckError, match="RELEASE_APP must name the release GitHub App"):
+        release["verify"]("NeuralTrust/neuraltrust-haystack", "main", app)
+    assert calls == []
 
 
 def test_normal_commit_does_not_require_deletion_or_force_push_bypass(monkeypatch):
     fake_api(monkeypatch, types=("deletion", "non_fast_forward", "required_linear_history"))
-    assert "passed for main" in release["verify"]("NeuralTrust/neuraltrust-haystack", "main")
+    assert "passed for main" in release["verify"]("NeuralTrust/neuraltrust-haystack", "main", "release-app")
 
 
 @pytest.mark.parametrize("rule", ["update", "required_status_checks", "required_signatures", "unknown_future_rule"])
 def test_other_restrictive_rules_cannot_silently_pass(monkeypatch, rule):
     fake_api(monkeypatch, types=(rule,))
     with pytest.raises(PermissionCheckError, match=rule):
-        release["verify"]("NeuralTrust/neuraltrust-haystack", "main")
+        release["verify"]("NeuralTrust/neuraltrust-haystack", "main", "release-app")
 
 
 def test_effective_api_handles_ref_matching_and_pagination(monkeypatch):
     calls = fake_api(monkeypatch, types=())
-    assert "0 effective ruleset checks" in release["verify"]("NeuralTrust/neuraltrust-haystack", "release/main")
+    assert "0 effective ruleset checks" in release["verify"](
+        "NeuralTrust/neuraltrust-haystack", "release/main", "release-app"
+    )
     assert ("repos/NeuralTrust/neuraltrust-haystack/rules/branches/release%2Fmain?per_page=100", True) in calls
     assert not any("rulesets" in path for path, _ in calls)
 
@@ -80,7 +78,7 @@ def test_effective_api_handles_ref_matching_and_pagination(monkeypatch):
 def test_changed_enforcement_is_unverified(monkeypatch):
     fake_api(monkeypatch, bypass="always", enforcement="evaluate")
     with pytest.raises(PermissionCheckError, match="UNVERIFIED: branch rules changed"):
-        release["verify"]("NeuralTrust/neuraltrust-haystack", "main")
+        release["verify"]("NeuralTrust/neuraltrust-haystack", "main", "release-app")
 
 
 @pytest.mark.parametrize("status", [401, 403, 404])
@@ -93,7 +91,7 @@ def test_unreadable_metadata_fails_without_echoing_sensitive_api_output(monkeypa
         ),
     )
     with pytest.raises(PermissionCheckError, match=f"UNVERIFIED:.*HTTP {status}") as error:
-        release["query"]("user")
+        release["query"]("rules")
     assert "secret-value" not in str(error.value)
 
 
