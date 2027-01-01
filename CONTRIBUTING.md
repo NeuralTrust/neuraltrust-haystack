@@ -124,7 +124,7 @@ To publish a manually prepared version, merge its version and changelog changes 
 
 For a new repository, configure:
 
-- `OPENAI_API_KEY` and `GH_TOKEN` for auto-release, with optional `SLACK_WEBHOOK_URL`. `GH_TOKEN` must be a PAT permitted to write release commits through the branch rules; the release event created with it triggers the publishing workflow.
+- `OPENAI_API_KEY`, `DEPLOY_APP_ID` and `DEPLOY_APP_PRIVATE_KEY` for auto-release, with optional `SLACK_WEBHOOK_URL`. The last two identify a GitHub App with contents write permission that the branch rules let push release commits; the release event created with its token triggers the publishing workflow.
 - The `pypi` GitHub environment and a PyPI trusted publisher for owner `NeuralTrust`, repository `neuraltrust-haystack`, workflow `release.yml`, environment `pypi`. No PyPI upload token is used.
 - GitHub Releases publish to PyPI without an additional enable variable.
 
